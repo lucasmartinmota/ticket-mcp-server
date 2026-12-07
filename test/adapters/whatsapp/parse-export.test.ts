@@ -126,6 +126,57 @@ describe('parseWhatsAppExport', () => {
     });
   });
 
+  describe('mensagens de sistema com ": " no texto', () => {
+    it.each([
+      ['assunto do grupo (pt)', '20/11/2026 09:02 - Fulano mudou o assunto para: Suporte'],
+      [
+        'nome entre aspas (pt)',
+        '20/11/2026 09:02 - Fulano mudou o assunto de "A" para "Suporte: bloco A"',
+      ],
+      ['descrição do grupo (pt)', '20/11/2026 09:02 - Fulano alterou a descrição do grupo: nova'],
+      ['criação do grupo (pt)', '20/11/2026 09:02 - Você criou o grupo "Portaria: bloco B"'],
+      ['assunto do grupo (en)', '20/11/2026 09:02 - Fulano changed the subject to: Support'],
+      ['iOS', '[20/11/2026, 09:02:10] Fulano mudou o assunto para: Suporte'],
+    ])('ignora aviso de %s', (_, systemLine) => {
+      const content = `${systemLine}\n20/11/2026 09:03 - Maria: oi`;
+
+      expect(parseWhatsAppExport(content)).toEqual([
+        { dateTime: '2026-11-20T09:03', author: 'Maria', content: 'oi' },
+      ]);
+    });
+
+    it('continua aceitando autores que contêm palavras comuns', () => {
+      const [message] = parseWhatsAppExport('20/11/2026 09:02 - Suporte Bloco A: assunto: portão');
+
+      expect(message).toMatchObject({ author: 'Suporte Bloco A', content: 'assunto: portão' });
+    });
+  });
+
+  describe('hora em 12h (AM/PM)', () => {
+    it.each([
+      ['Android PM', '20/11/2026 9:02 PM - Maria: oi', '2026-11-20T21:02'],
+      ['Android AM', '20/11/2026 9:02 AM - Maria: oi', '2026-11-20T09:02'],
+      ['minúsculas', '20/11/2026 9:02 pm - Maria: oi', '2026-11-20T21:02'],
+      ['com pontos', '20/11/2026 9:02 p. m. - Maria: oi', '2026-11-20T21:02'],
+      ['espaço estreito U+202F', '20/11/2026 9:02 PM - Maria: oi', '2026-11-20T21:02'],
+      ['iOS com segundos', '[20/11/2026, 9:02:15 PM] Maria: oi', '2026-11-20T21:02'],
+      ['meia-noite (12 AM)', '20/11/2026 12:05 AM - Maria: oi', '2026-11-20T00:05'],
+      ['meio-dia (12 PM)', '20/11/2026 12:05 PM - Maria: oi', '2026-11-20T12:05'],
+    ])('%s', (_, line, dateTime) => {
+      expect(parseWhatsAppExport(line)).toEqual([{ dateTime, author: 'Maria', content: 'oi' }]);
+    });
+
+    it('junta linhas de continuação também em exports de 12h', () => {
+      const content =
+        '20/11/2026 9:02 PM - Maria: linha 1\nlinha 2\n20/11/2026 9:03 PM - Lucas: ok';
+
+      expect(parseWhatsAppExport(content)).toEqual([
+        { dateTime: '2026-11-20T21:02', author: 'Maria', content: 'linha 1\nlinha 2' },
+        { dateTime: '2026-11-20T21:03', author: 'Lucas', content: 'ok' },
+      ]);
+    });
+  });
+
   it('mantém ":" dentro do texto da mensagem', () => {
     const [message] = parseWhatsAppExport('20/11/2026 09:15 - Lucas: horário: 10:30');
 
