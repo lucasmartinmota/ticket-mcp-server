@@ -1,7 +1,7 @@
 {
   "name": "ticket-mcp-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "Servidor MCP em TypeScript que transforma conversas de suporte exportadas do WhatsApp em tickets e relatórios",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
@@ -12,7 +12,14 @@
     "dev": "tsx src/local/stdio.ts",
     "inspector": "npx @modelcontextprotocol/inspector -e CONVERSATIONS_DIR=./examples npx tsx src/local/stdio.ts"
   },
-  "keywords": [],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "whatsapp",
+    "typescript",
+    "tickets",
+    "claude"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
