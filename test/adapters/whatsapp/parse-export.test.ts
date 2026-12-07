@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseWhatsAppExport } from '../../../src/adapters/whatsapp/parse-export.js';
+import {
+  detectDateOrder,
+  parseWhatsAppExport,
+} from '../../../src/adapters/whatsapp/parse-export.js';
 import { EXAMPLES_DIR } from '../../helpers/paths.js';
 
 describe('parseWhatsAppExport', () => {
@@ -174,6 +177,73 @@ describe('parseWhatsAppExport', () => {
         { dateTime: '2026-11-20T21:02', author: 'Maria', content: 'linha 1\nlinha 2' },
         { dateTime: '2026-11-20T21:03', author: 'Lucas', content: 'ok' },
       ]);
+    });
+  });
+
+  describe('ordem da data: dia/mês (Brasil) ou mês/dia (EUA)', () => {
+    it('lê como mês/dia quando o segundo campo passa de 12 (export americano)', () => {
+      const content = '11/20/26, 9:02 PM - Maria: oi\n11/21/26, 8:15 AM - Lucas: bom dia';
+
+      expect(parseWhatsAppExport(content).map((m) => m.dateTime)).toEqual([
+        '2026-11-20T21:02',
+        '2026-11-21T08:15',
+      ]);
+    });
+
+    it('usa a data de uma linha para decidir a ordem das outras', () => {
+      // "03/05" sozinho é ambíguo; o "03/25" da segunda linha mostra que é mês/dia.
+      const content = '03/05/2026 10:00 - Maria: oi\n03/25/2026 10:00 - Maria: voltei';
+
+      expect(parseWhatsAppExport(content).map((m) => m.dateTime)).toEqual([
+        '2026-03-05T10:00',
+        '2026-03-25T10:00',
+      ]);
+    });
+
+    it('também usa a data dos avisos do sistema para decidir', () => {
+      const content =
+        '[12/13/2026, 9:00:00 AM] Fulano mudou o assunto para: Suporte\n' +
+        '[01/02/2027, 9:00:00 AM] Maria: oi';
+
+      expect(parseWhatsAppExport(content)[0]?.dateTime).toBe('2027-01-02T09:00');
+    });
+
+    it('mantém dia/mês quando o primeiro campo passa de 12', () => {
+      const content = '20/11/2026 09:02 - Maria: oi\n05/12/2026 10:00 - Maria: voltei';
+
+      expect(parseWhatsAppExport(content).map((m) => m.dateTime)).toEqual([
+        '2026-11-20T09:02',
+        '2026-12-05T10:00',
+      ]);
+    });
+
+    it('sem campo maior que 12, usa a ordem que deixa as datas em ordem cronológica', () => {
+      // mês/dia: 2 de jan. → 3 de jan. → 1º de fev. (em ordem)
+      // dia/mês: 1º de fev. → 1º de mar. → 2 de jan. (fora de ordem, o export nunca sai assim)
+      const content =
+        '01/02/2026 10:00 - Maria: a\n01/03/2026 10:00 - Maria: b\n02/01/2026 10:00 - Maria: c';
+
+      expect(parseWhatsAppExport(content).map((m) => m.dateTime.slice(0, 10))).toEqual([
+        '2026-01-02',
+        '2026-01-03',
+        '2026-02-01',
+      ]);
+    });
+
+    it('em caso realmente ambíguo, assume dia/mês', () => {
+      expect(parseWhatsAppExport('05/03/2026 10:00 - Maria: oi')[0]?.dateTime).toBe(
+        '2026-03-05T10:00',
+      );
+    });
+
+    it('detectDateOrder: regras na ordem de prioridade', () => {
+      const d = (first: number, second: number, year = '2026') => ({ first, second, year });
+
+      expect(detectDateOrder([])).toBe('dmy');
+      expect(detectDateOrder([d(20, 11)])).toBe('dmy');
+      expect(detectDateOrder([d(11, 20)])).toBe('mdy');
+      expect(detectDateOrder([d(1, 2), d(1, 3), d(2, 1)])).toBe('mdy');
+      expect(detectDateOrder([d(5, 3), d(6, 3)])).toBe('dmy');
     });
   });
 
