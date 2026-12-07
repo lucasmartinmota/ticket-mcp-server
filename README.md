@@ -24,7 +24,7 @@ sequenceDiagram
     C->>S: list_tickets(status: open)
 ```
 
-1. **Importar**: o parser lê o export (formatos Android e iOS, hora em 24h ou 12h) e divide as mensagens em **sessões**: um silêncio maior que 240 minutos (configurável) começa uma sessão nova.
+1. **Importar**: o parser lê o export (formatos Android e iOS, hora em 24h ou 12h, data brasileira ou americana) e divide as mensagens em **sessões**: um silêncio maior que 240 minutos (configurável) começa uma sessão nova.
 2. **Resumir**: a sessão é só uma dica. O Claude pode juntar sessões que tratam do mesmo problema ou separar uma que tem dois problemas, e salva um ticket por atendimento.
 3. **Relatar**: `list_tickets` filtra por período, status e cliente, e serve de base para os relatórios.
 
@@ -143,10 +143,10 @@ Reinicie o Claude Desktop e as cinco tools aparecem no ícone de ferramentas. Se
 
 ## Testes
 
-92 testes com vitest, numa pasta `test/` que espelha a `src/`:
+99 testes com vitest, numa pasta `test/` que espelha a `src/`:
 
 - **domínio**: todas as combinações de transição de status e os limites da divisão em sessões (240 min exatos ficam juntos, 241 separam);
-- **parser**: formatos Android e iOS, hora em 12h (AM/PM), mensagens de várias linhas, avisos do sistema, marcas invisíveis do iPhone e `\r\n` do Windows;
+- **parser**: formatos Android e iOS, hora em 12h (AM/PM), detecção de data dia/mês ou mês/dia, mensagens de várias linhas, avisos do sistema, marcas invisíveis do iPhone e `\r\n` do Windows;
 - **adapters**: leitura de uma pasta real e o repositório em memória (esses testes viram o contrato do futuro adapter DynamoDB);
 - **casos de uso**: save idempotente, validações e limite de 500 mensagens.
 
@@ -154,7 +154,7 @@ O CI (GitHub Actions) roda lint, typecheck e testes em todo push e pull request.
 
 ### Limites conhecidos do parser
 
-- A data é lida como **dia/mês/ano**. Exports de celulares configurados em inglês dos EUA (mês/dia/ano) ficam com dia e mês trocados.
+- A ordem da data (dia/mês ou mês/dia, como nos celulares em inglês dos EUA) é detectada olhando o arquivo inteiro: um campo maior que 12 só pode ser o dia; se nenhum passar de 12, vale a ordem que deixa as datas em ordem cronológica. Se ainda assim for ambíguo (por exemplo, um export com mensagens só de 1º a 12 de um único mês), o parser assume **dia/mês**.
 - Avisos do sistema são reconhecidos quando não têm `Autor: ` ou quando batem com os padrões conhecidos (mudança de assunto, nome ou descrição, criação de grupo, texto entre aspas). Um aviso novo do WhatsApp com `: ` no texto pode passar como mensagem.
 
 ## Próximos passos
