@@ -35,6 +35,8 @@
     "vitest": "^5.1.1"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "zod": "^4.6.7"
   }
